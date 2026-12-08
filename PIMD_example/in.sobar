@@ -1,0 +1,68 @@
+
+variable	ibead		uloop	99	pad
+
+variable	Nst_av		equal	${Nst}
+
+variable	Nx	equal	${Ntr}
+variable	Ny	equal	${Ntr}
+variable	Nz	equal	${Ntr}
+
+variable	Pr	equal	0
+variable	Pext	equal	${Pr}*10000
+
+units		metal
+boundary	p p p
+atom_modify map yes
+
+read_data lmp.data
+
+replicate ${Ntr} ${Ntr} ${Ntr}
+
+variable	k1	equal	1/${ca}^(1/3)
+variable	k2	equal	${ca}^(2/3)
+
+variable l0x equal lx
+variable l1 equal ${l0x}*${a0}*${k1}
+
+variable l0y equal ly
+variable l2 equal ${l0y}*${a0}*${k1}
+
+variable l0z equal lz
+variable l3 equal ${l0z}*${a0}*${k2}
+
+change_box all x final 0 ${l1} y final 0 ${l2} z final 0 ${l3} remap
+
+neighbor 0.0 bin
+neigh_modify every 1 delay 0 check no
+
+mass 1 1.0007
+mass 2 50.941
+
+pair_style	mtp ${Pot}
+pair_coeff	* *
+
+group hydro type 1
+group met type 2
+
+delete_atoms random count ${n_h} yes hydro NULL 13561 compress yes
+
+variable	Nh	equal	count(hydro)
+variable	Nv	equal	count(met)
+
+timestep	0.0002
+
+thermo_style custom step spcpu temp vol etotal pe density press pxx pyy pzz lx ly lz
+thermo 100
+
+velocity	all create $T 5812775
+
+fix f1 all pimd/langevin method nmpimd integrator obabo ensemble npt temp ${T} thermostat PILE_L 12345 aniso 1.0 barostat BZP tau 10.0 scale 1.0 fmmode normal fmass 1.0 sp 1.0 fixcom yes
+
+dump d2 all custom 1000 ./dump/${ibead}/dump.*.lammpstrj id type x y z
+dump_modify d2 sort id
+
+run		${Nst_av}
+
+
+
+
